@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    # onnxruntime-web follows the version @huggingface/transformers loads in the browser
+    # (runtime.test.ts checks it); it moves only together with transformers.js.
+    ignore:
+      - dependency-name: onnxruntime-web
     groups:
       minor-and-patch:
         update-types: [minor, patch]
