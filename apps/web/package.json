@@ -12,14 +12,14 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "5.3.1",
-    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
     "@graph-rag/answer": "workspace:*",
     "@graph-rag/client": "workspace:*",
     "@graph-rag/embeddings": "workspace:*",
     "@huggingface/transformers": "4.3.2",
-    "@leonfpontes/atlas-ui": "0.3.0",
-    "lucide-react": "1.88.0",
+    "@leonfpontes/atlas-ui": "0.5.0",
+    "lucide-react": "1.89.0",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
