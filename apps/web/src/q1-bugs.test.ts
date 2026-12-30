@@ -11,6 +11,7 @@ import {
   rmSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -60,27 +61,44 @@ describe('the build with no evals/results/latest.json', () => {
   })
 })
 
+/**
+ * Runs the script as it is, at its place in a copy of the repository (it finds the root from there),
+ * with or without a scoreboard. The copy has no build, so a script that gets past its guard stops at
+ * the server. Returns the run and what the root holds afterwards.
+ */
+function runScript(script: string, scoreboard: boolean) {
+  const root = rootWithoutScoreboard()
+  const modules = path.join(root, 'node_modules')
+  try {
+    // The guard only asks whether the file is there.
+    if (scoreboard) writeFileSync(path.join(root, 'evals', 'results', 'latest.json'), '{}')
+    const copy = path.join(root, 'apps', 'web', 'scripts', `${script}.mjs`)
+    mkdirSync(path.dirname(copy), { recursive: true })
+    cpSync(path.join(REPO_ROOT, 'apps', 'web', 'scripts', `${script}.mjs`), copy)
+    symlinkSync(path.join(REPO_ROOT, 'node_modules'), modules)
+    const run = spawnSync(process.execPath, [copy], { cwd: root, encoding: 'utf8', timeout: 30_000 })
+    return { run, entries: readdirSync(root).sort() }
+  } finally {
+    if (existsSync(modules)) unlinkSync(modules)
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+const STOP = `${NO_EVALUATION}: run ${EVAL_COMMAND} first (it writes evals/results/latest.json).`
+
 // pnpm share-images and pnpm record-demo draw the scoreboard: with no latest.json they stop before
 // anything else, say which command writes it and exit 1, so `pnpm build && …` never ends green.
-describe.each(['share-images', 'record-demo'])('pnpm %s with no evals/results/latest.json', (script) => {
-  it('stops first, with the command that writes the scoreboard, exits 1 and writes nothing', () => {
-    const root = rootWithoutScoreboard()
-    const modules = path.join(root, 'node_modules')
-    try {
-      // The script as it is, at its place in a copy with no scoreboard (it finds the root from there).
-      const copy = path.join(root, 'apps', 'web', 'scripts', `${script}.mjs`)
-      mkdirSync(path.dirname(copy), { recursive: true })
-      cpSync(path.join(REPO_ROOT, 'apps', 'web', 'scripts', `${script}.mjs`), copy)
-      symlinkSync(path.join(REPO_ROOT, 'node_modules'), modules)
-      const run = spawnSync(process.execPath, [copy], { cwd: root, encoding: 'utf8', timeout: 30_000 })
-      expect(run.stderr).toContain(
-        `${NO_EVALUATION}: run ${EVAL_COMMAND} first (it writes evals/results/latest.json).`,
-      )
-      expect(run.status).toBe(1)
-      expect(readdirSync(root).sort()).toEqual(['apps', 'evals', 'node_modules'])
-    } finally {
-      if (existsSync(modules)) unlinkSync(modules)
-      rmSync(root, { recursive: true, force: true })
-    }
+describe.each(['share-images', 'record-demo'])('pnpm %s and evals/results/latest.json', (script) => {
+  it('with no latest.json, stops first, with the command that writes it, exits 1 and writes nothing', () => {
+    const { run, entries } = runScript(script, false)
+    expect(run.stderr).toContain(STOP)
+    expect(run.status).toBe(1)
+    expect(entries).toEqual(['apps', 'evals', 'node_modules'])
+  }, 60_000)
+
+  it('with latest.json, goes past that guard (here to the server, which needs pnpm build)', () => {
+    const { run } = runScript(script, true)
+    expect(run.stderr).not.toContain(NO_EVALUATION)
+    expect(run.stderr).toMatch(/The server stopped \(\d+\)\. Run pnpm build first\./)
   }, 60_000)
 })

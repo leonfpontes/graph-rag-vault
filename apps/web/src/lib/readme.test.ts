@@ -61,6 +61,17 @@ describe('README', () => {
     )
     expect(block).toContain(`\`\`\`bash\n${EVAL_COMMAND}\npnpm readme\n\`\`\``)
     expect(block.replace(/```bash[\s\S]*?```/, '')).not.toMatch(/\d/)
+    // Only that: no other line, so nothing claims a check, a cost or a result of a run not made yet.
+    expect(
+      block
+        .replace(/```bash[\s\S]*?```/, '')
+        .split('\n')
+        .filter(Boolean),
+    ).toEqual([
+      START,
+      `**${NO_EVALUATION}.** The scoreboard appears after the first run on the test questions; then \`pnpm readme\` writes it here:`,
+      END,
+    ])
     // It takes the place of the block in the README, as Prettier keeps it (pnpm format:check).
     const readme = withScoreboard(readFileSync(file, 'utf8'), block)
     expect(readme).toContain(block)
