@@ -37,10 +37,14 @@ describe('the evaluation files, as the app reads them', () => {
     expect(recordedAnswerFor(answers, 'q-999')).toBeUndefined()
   })
 
-  it('come from one scoreboard run: the questions and the index it scored', () => {
-    const latest = JSON.parse(read('evals/results/latest.json')) as Scoreboard
-    expect(latest.rehearsal).toBe(false)
-    expect(latest.splits).toEqual(['test'])
-    expect(latest.questions.total).toBe(40)
-  })
+  // Before the first evaluation there is no latest.json (the app shows "No evaluation run yet").
+  it.runIf(existsSync(path.join(repoRoot(), 'evals/results/latest.json')))(
+    'come from one scoreboard run: the questions and the index it scored',
+    () => {
+      const latest = JSON.parse(read('evals/results/latest.json')) as Scoreboard
+      expect(latest.rehearsal).toBe(false)
+      expect(latest.splits).toEqual(['test'])
+      expect(latest.questions.total).toBe(40)
+    },
+  )
 })

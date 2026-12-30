@@ -70,6 +70,7 @@ pnpm retrieval                  # recall@5 and MRR of the 3 variants on probe + 
 | `index.bin` test fails after a vault edit       | The demo's index is generated: run `pnpm index` (it re-embeds only what changed) and commit the file    |
 | An end-to-end test calls the model              | The e2e server runs with `--no-key`; never drop it, or a key in `.env.local` turns the demo into local  |
 | A route opens locally and is a 404 on Vercel    | `vercel.json` rewrites only the routes in `routes.ts`; add the new one to both                          |
+| No `latest.json` breaks the build or a test     | Before the first evaluation it is `null`: real-number tests run only when `SCORED`; test `null` too     |
 
 ## Publishing
 

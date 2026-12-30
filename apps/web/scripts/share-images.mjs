@@ -6,7 +6,7 @@
 // compares them with the scoreboard and the recorded answer, so an image can't fall behind its sources.
 // Usage: pnpm share-images   (builds first; needs Chromium: pnpm exec playwright install chromium)
 import { spawn } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
@@ -14,6 +14,13 @@ import { chromium } from '@playwright/test'
 import { format } from 'prettier'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
+// The share images show the scoreboard: before the first evaluation there is nothing to draw.
+if (!existsSync(fileURLToPath(new URL('evals/results/latest.json', `file://${root}`)))) {
+  console.error(
+    'No evaluation run yet: run pnpm eval --rounds 3 --budget 5 first (it writes evals/results/latest.json).',
+  )
+  process.exit(1)
+}
 const out = (file) => fileURLToPath(new URL(file, `file://${root}`))
 
 // A free port of our own: never a server someone else left running.

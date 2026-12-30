@@ -9,6 +9,14 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - The repository is public, and the demo is live at https://graph-rag-vault.vercel.app (static, on
   Vercel, with the search and the recorded answers in the browser).
 
+### Fixed
+
+- Before the first evaluation (no `evals/results/latest.json`) the build and the tests pass: the build
+  serves `/data/latest.json` as `null`, so a missing file is never the error state. Evaluation and the
+  landing say "No evaluation run yet" with `pnpm eval --rounds 3 --budget 5`, the README block says
+  the same after `pnpm readme`, and `pnpm share-images` and `pnpm record-demo` stop with that message.
+  No number is shown until the scoreboard exists.
+
 ### Added
 
 - The README for people who read it first: the cover in the reader's theme, a GIF and a 1-minute video

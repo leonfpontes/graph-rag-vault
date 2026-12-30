@@ -1,13 +1,15 @@
 // The README's scoreboard, written from evals/results/latest.json and never by hand: the table of the
 // three variants, the search verdict (the same rule as headline()), and the judge check in the same
 // sentences as the Evaluation page (judgeLines). readme.test.ts fails when README.md falls behind;
-// `pnpm readme` rewrites the block between the markers.
+// `pnpm readme` rewrites the block between the markers. Before the first evaluation (no latest.json)
+// the block says so and gives the commands, never a number.
 import type { Scoreboard } from '@graph-rag/client'
 import type { SearchVariant } from '@graph-rag/search'
 
 import { judgeLines, modelLabel } from './judge'
 import { pct, signed } from './format'
 import { ANSWERABLE_KINDS, VARIANT_NAME } from './headline'
+import { EVAL_COMMAND, NO_EVALUATION } from './no-scoreboard'
 
 export const START = '<!-- scoreboard:start (generated from evals/results/latest.json by `pnpm readme`) -->'
 export const END = '<!-- scoreboard:end -->'
@@ -54,7 +56,20 @@ function boldLead(line: string): string {
 }
 
 /** `demoAnswers`: the recorded answers beyond the scoreboard's (one per tuning question, for the demo). */
-export function scoreboardBlock(sb: Scoreboard, demoAnswers = 0): string {
+export function scoreboardBlock(sb: Scoreboard | null, demoAnswers = 0): string {
+  if (!sb)
+    return [
+      START,
+      '',
+      `**${NO_EVALUATION}.** The scoreboard appears after the first run on the test questions; then \`pnpm readme\` writes it here:`,
+      '',
+      '```bash',
+      EVAL_COMMAND,
+      'pnpm readme',
+      '```',
+      '',
+      END,
+    ].join('\n')
   const r = (v: SearchVariant) => sb.retrieval[v].all
   const g = (v: SearchVariant) => sb.generation[v]
   const rows = ORDER.map((v) => [

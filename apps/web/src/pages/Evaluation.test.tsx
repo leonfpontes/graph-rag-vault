@@ -1,12 +1,17 @@
+import { ANSWER_MODELS } from '@graph-rag/answer'
 import type { Scoreboard } from '@graph-rag/client'
+import { parseEvalArgs } from '@graph-rag/evals'
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { NO_SCOREBOARD } from '../../build-plugins.ts'
 import { pct, pp } from '../lib/format'
 import { headline, kindLine } from '../lib/headline'
+import { EVAL_COMMAND, NO_EVALUATION } from '../lib/no-scoreboard'
+import { modelLabel } from '../lib/judge'
 import { HEADLINE, JUDGE_LINES, JUDGE_NEVER } from '../test/approved'
 import { axe } from '../test/axe'
-import { evalFile, latest } from '../test/demo'
+import { evalFile, latest, SCORED } from '../test/demo'
 import { demoOptions } from '../test/demo'
 import { renderAt } from '../test/render'
 import { questionResults } from './Evaluation'
@@ -14,7 +19,8 @@ import { loadDemo } from '@graph-rag/client'
 
 const sb = JSON.parse(evalFile('latest.json')) as Scoreboard
 
-describe('Evaluation', () => {
+// The real scoreboard's numbers, once an evaluation has run (before that, the describe below).
+describe.runIf(SCORED)('Evaluation', () => {
   it('ranks the questions with the same search the scoreboard measured: its mean is recall@5', async () => {
     const demo = await loadDemo(demoOptions())
     const rows = questionResults(demo).filter((r) => r.expected.length > 0)
@@ -125,5 +131,27 @@ describe('Evaluation', () => {
     renderAt('/evaluation', { files: { 'latest.json': JSON.stringify(rehearsal) } })
     expect(await screen.findByRole('heading', { name: 'No results yet' })).toBeTruthy()
     expect(screen.getByRole('note').textContent).toMatch(/Example numbers until pnpm eval runs/)
+  })
+})
+
+describe('Evaluation before the first evaluation (no evals/results/latest.json)', () => {
+  it('says no evaluation has run yet, with the command that runs it, and no number of its own', async () => {
+    const { container } = renderAt('/evaluation', { files: { 'latest.json': NO_SCOREBOARD } })
+    const heading = await screen.findByRole('heading', { level: 2, name: NO_EVALUATION })
+    const box = heading.parentElement!
+    expect(within(box).getByText(EVAL_COMMAND)).toBeTruthy()
+    // The command is the official run (the test split), and the sentence says its budget and model.
+    const args = parseEvalArgs(EVAL_COMMAND.split(' ').slice(2))
+    expect(args).toMatchObject({ splits: ['test'], rehearsal: false, rounds: 3, budgetUsd: 5 })
+    expect(within(box).getByText(/^The scoreboard appears/).textContent).toBe(
+      `The scoreboard appears after the first run on the test questions. Retrieval metrics cost nothing; answer metrics call ${modelLabel(ANSWER_MODELS.primary)} and stop at the $${args.budgetUsd} budget.`,
+    )
+    // Not the error state, not example numbers, and no scoreboard number anywhere.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Scoreboard table' })).toBeNull()
+    expect(screen.queryByText(/held-out questions/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\d\s*%|recall@5 \d/i)
+    expect(await axe(container)).toEqual([])
   })
 })

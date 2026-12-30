@@ -1,6 +1,7 @@
 // The demo in the browser, with no key and no server: the index file feeds the same search the
 // evaluation measures, the 50 recorded questions use their recorded embeddings and get their
-// recorded answers at once, and the scoreboard comes from latest.json as it is. When the page is
+// recorded answers at once, and the scoreboard comes from latest.json as it is (`null` before the
+// first evaluation: the build writes that when there is no latest.json yet). When the page is
 // served by `pnpm demo` with the person's key, new questions get a written answer from the local
 // API; without it, the search still runs and the app shows how to get answers locally.
 import {
@@ -96,7 +97,8 @@ export class ApiRequestError extends Error {
 export interface Demo {
   mode: DemoMode
   index: SearchIndex
-  scoreboard: Scoreboard
+  /** `null` until the first evaluation: the screens say "No evaluation run yet", never a number. */
+  scoreboard: Scoreboard | null
   /** The 50 questions, in file order. */
   questions: RecordedQuestion[]
   /** A recorded question by id (`q-011`) or by its text (case and punctuation ignored). */
@@ -128,6 +130,19 @@ const words = (text: string) =>
 
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now())
 
+/**
+ * /data/latest.json's body: the scoreboard, or `null` when no evaluation has run yet. Anything else
+ * (an array, a number, a scoreboard of another version) is a broken file: the error state, not an
+ * empty scoreboard and not a page that breaks on the first missing field.
+ */
+export function scoreboardFrom(body: unknown): Scoreboard | null {
+  if (body === null) return null
+  // A JSON array has no `version` either.
+  if (typeof body !== 'object' || (body as { version?: unknown }).version !== 1)
+    throw new Error(`The demo could not read ${DATA_FILES.scoreboard}: it is not a scoreboard.`)
+  return body as Scoreboard
+}
+
 async function readFile(doFetch: typeof fetch, url: string): Promise<Response> {
   const res = await doFetch(url)
   if (!res.ok) throw new Error(`The demo could not load ${url} (HTTP ${res.status}).`)
@@ -155,7 +170,7 @@ export async function loadDemo(options: DemoOptions = {}): Promise<Demo> {
   const [mode, bytes, scoreboard, questions] = await Promise.all([
     detectMode(doFetch, api, options.metaTimeoutMs ?? 2000),
     readFile(doFetch, base + DATA_FILES.index).then(async (r) => new Uint8Array(await r.arrayBuffer())),
-    readFile(doFetch, base + DATA_FILES.scoreboard).then((r) => r.json() as Promise<Scoreboard>),
+    readFile(doFetch, base + DATA_FILES.scoreboard).then(async (r) => scoreboardFrom(await r.json())),
     readFile(doFetch, base + DATA_FILES.questions).then((r) => r.json() as Promise<RecordedQuestion[]>),
   ])
   // The recorded answers (the largest file after the index) load next, off the first search's path.

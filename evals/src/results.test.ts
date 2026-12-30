@@ -32,7 +32,8 @@ describe.runIf(has)('the committed scoreboard', () => {
   const results = has ? json<Results>('evals/results/latest.json') : (undefined as never)
   const answers = has ? json<AnswerRecord[]>('evals/results/answers.json') : []
   const questions = loadQuestions(readFileSync(at('evals/questions.yaml'), 'utf8'))
-  const scored = questions.filter((q) => results.splits.includes(q.split))
+  // The describe body runs even when it is skipped: without the scoreboard there is nothing to filter by.
+  const scored = has ? questions.filter((q) => results.splits.includes(q.split)) : []
 
   it('is the scoreboard, on the test split only', () => {
     expect(results.rehearsal).toBe(false)

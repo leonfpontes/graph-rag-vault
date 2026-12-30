@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import type { DemoOptions } from '@graph-rag/client'
 
-import { evalDataFiles, REPO_ROOT } from '../../build-plugins.ts'
+import { evalDataFiles, NO_SCOREBOARD, REPO_ROOT } from '../../build-plugins.ts'
 
 export const INDEX_BYTES = readFileSync(path.join(REPO_ROOT, 'apps/web/public/data/index.bin'))
 const FILES = evalDataFiles()
@@ -54,5 +54,11 @@ export function demoOptions(stub: DemoStub = {}): DemoOptions & { calls: string[
 /** A data file as the build serves it (latest.json, answers.json, questions.json). */
 export const evalFile = (name: string) => FILES[name]!
 
-/** latest.json, parsed (for tests that build a scoreboard of their own). */
+/**
+ * Whether an evaluation has run: before the first one there is no evals/results/latest.json, and the
+ * build serves `null` (NO_SCOREBOARD). Tests of the real scoreboard's numbers run only after it.
+ */
+export const SCORED = FILES['latest.json'] !== NO_SCOREBOARD
+
+/** latest.json, parsed (for tests that build a scoreboard of their own; only when SCORED). */
 export const latest = () => JSON.parse(FILES['latest.json']!) as Record<string, unknown>

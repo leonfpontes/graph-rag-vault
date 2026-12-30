@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { useDemo } from '../lib/demo'
 import { headline } from '../lib/headline'
+import { EVAL_COMMAND, NO_EVALUATION } from '../lib/no-scoreboard'
 import { useRouter } from '../lib/router'
 import { exampleCase, featured, shareValues, type Featured, type ShareValues } from '../lib/share'
 import { ShareArt } from '../share/ShareArt'
@@ -32,14 +33,20 @@ export function Share() {
     if (demo) void featured(demo).then(setF)
   }, [demo])
   const which = location.search.get('case')
+  const real = demo?.scoreboard
   const sb =
-    demo && (which === 'win' || which === 'tie' || which === 'loss')
-      ? exampleCase(demo.scoreboard, which)
-      : demo?.scoreboard
+    real && (which === 'win' || which === 'tie' || which === 'loss') ? exampleCase(real, which) : real
   const h = sb && headline(sb)
   useEffect(() => {
     if (sb && f && !which) window.__shareValues = shareValues(sb, f)
   }, [sb, f, which])
+  // The images end with the scoreboard sentence: nothing to draw before the first evaluation.
+  if (demo && !real)
+    return (
+      <p className="p-6 text-sm text-muted-foreground">
+        {NO_EVALUATION}: the share images show the scoreboard sentence. Run <code>{EVAL_COMMAND}</code> first.
+      </p>
+    )
   if (!sb || !f || !h) return <p className="p-6 text-sm text-muted-foreground">Drawing the share images…</p>
   return (
     <div className="grid justify-start gap-10 bg-muted p-6">

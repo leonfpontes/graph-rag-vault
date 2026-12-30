@@ -1,14 +1,18 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { LANDING_TITLE } from './lib/no-scoreboard'
 import { HEADLINE } from './test/approved'
 import { axe } from './test/axe'
+import { SCORED } from './test/demo'
 import { renderAt } from './test/render'
 
 describe('App shell', () => {
   it('opens on the landing page, with no accessibility violations', async () => {
     const { container } = renderAt('/')
-    expect(await screen.findByRole('heading', { level: 1, name: HEADLINE.short })).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: SCORED ? HEADLINE.short : LANDING_TITLE }),
+    ).toBeTruthy()
     expect(document.title).toBe('Graph RAG over a Markdown vault')
     expect(await axe(container)).toEqual([])
   })

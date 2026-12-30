@@ -6,7 +6,7 @@ import { loadQuestions } from '@graph-rag/evals'
 import { createSearch, decodeIndex, SEARCH_VARIANTS } from '@graph-rag/search'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ApiRequestError, DATA_FILES, loadDemo, type DemoOptions } from './demo.js'
+import { ApiRequestError, DATA_FILES, loadDemo, scoreboardFrom, type DemoOptions } from './demo.js'
 import type { RecordedAnswer, RecordedQuestion } from './results.js'
 import { LOCAL_ANSWER_COMMANDS, MAX_QUESTION_CHARS, type AnswerResponse } from './wire.js'
 
@@ -15,7 +15,9 @@ function repoRoot(dir = import.meta.dirname): string {
 }
 const root = repoRoot()
 const bytes = readFileSync(path.join(root, 'apps/web/public/data/index.bin'))
-const latest = readFileSync(path.join(root, 'evals/results/latest.json'), 'utf8')
+// latest.json as the build serves it: `null` before the first evaluation (apps/web/build-plugins.ts)
+const latestFile = path.join(root, 'evals/results/latest.json')
+const latest = existsSync(latestFile) ? readFileSync(latestFile, 'utf8') : 'null'
 const answersText = readFileSync(path.join(root, 'evals/results/answers.json'), 'utf8')
 // /data/questions.json, as apps/web/build-plugins.ts writes it (a test there checks the two agree)
 const questions: RecordedQuestion[] = loadQuestions(
@@ -104,6 +106,30 @@ describe('loadDemo', () => {
     }) as unknown as typeof globalThis.fetch
     const demo = await loadDemo({ fetch, base: '/x/files', api: '/x/api/' })
     expect(demo.mode).toBe('demo')
+  })
+
+  it('has no scoreboard before the first evaluation, and refuses a latest.json that is not one', async () => {
+    const withScoreboard = (text: string) =>
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith('latest.json') ? new Response(text) : site()(input),
+      ) as unknown as typeof fetch
+    const empty = await loadDemo({ fetch: withScoreboard('null') })
+    expect(empty.scoreboard).toBeNull()
+    expect(empty.questions).toHaveLength(50) // the rest of the demo still works
+    expect(empty.search({ question: 'q-011' }).hits).toHaveLength(5)
+    for (const text of ['[]', '0', '"null"', 'true', '{}', '{"version":2}'])
+      await expect(loadDemo({ fetch: withScoreboard(text) }), text).rejects.toThrow(
+        'The demo could not read latest.json: it is not a scoreboard.',
+      )
+    await expect(loadDemo({ fetch: withScoreboard('') })).rejects.toThrow()
+  })
+
+  it('reads latest.json as a scoreboard or null, and nothing else', () => {
+    expect(scoreboardFrom(null)).toBeNull()
+    const sb = { version: 1, rehearsal: false }
+    expect(scoreboardFrom(sb)).toBe(sb)
+    for (const body of [undefined, [], [sb], 1, 'x', false, {}, { version: '1' }, { version: 2 }])
+      expect(() => scoreboardFrom(body), JSON.stringify(body)).toThrow('it is not a scoreboard')
   })
 
   it('names the file it could not load', async () => {

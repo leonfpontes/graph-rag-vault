@@ -131,7 +131,7 @@ function TopBar({ route }: { route: AppRoute }) {
 /** Example data is marked, always: the band shows until the real scoreboard exists. */
 function ExamplesBand() {
   const { state } = useDemo()
-  if (state.status !== 'ready' || !state.demo.scoreboard.rehearsal) return null
+  if (state.status !== 'ready' || !state.demo.scoreboard?.rehearsal) return null
   return (
     <div
       role="note"

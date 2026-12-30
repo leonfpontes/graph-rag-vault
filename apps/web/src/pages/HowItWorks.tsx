@@ -15,13 +15,14 @@ import { useDemo } from '../lib/demo'
 import { pct } from '../lib/format'
 import { ANSWERABLE_KINDS, headline, kindLine } from '../lib/headline'
 import { GithubIcon } from '../lib/icons'
+import { LANDING_TITLE } from '../lib/no-scoreboard'
 import { RELATIONS, TypeTag } from '../lib/notes'
 import { Link } from '../lib/router'
 import { featured, type Featured } from '../lib/share'
 import { REPOSITORY_URL } from '../shell/AppShell'
 import { CodeBlock } from '../shell/CodeBlock'
 import { SiteFooter, SiteHeader, WRAP } from '../shell/Site'
-import { DemoError } from '../shell/states'
+import { DemoError, NoResults } from '../shell/states'
 import { usePageTitle } from '../shell/title'
 import { PathFigure, pathText } from '../share/PathFigure'
 import { KindCard, modelLabel } from './Evaluation'
@@ -96,9 +97,9 @@ function Hero({ demo, featured: f }: { demo?: Demo; featured?: Featured }) {
           id="hero-title"
           className="mt-4 text-[44px] leading-[1.1] font-semibold tracking-[-0.03em] max-[760px]:text-[32px]"
         >
-          {h ? h.short : 'Graph RAG over a Markdown vault'}
+          {h ? h.short : LANDING_TITLE}
         </h1>
-        {!sb && <Skeleton className="mt-3 h-7 w-3/4" />}
+        {!demo && <Skeleton className="mt-3 h-7 w-3/4" />}
         {h?.sub && <p className="mt-3 max-w-[560px] text-lg font-medium">{h.sub}</p>}
         <p className="mt-[18px] max-w-[560px] text-lg leading-[1.6] text-muted-foreground">
           graph-rag-vault turns a folder of Markdown notes into a typed graph and answers questions with
@@ -380,7 +381,7 @@ function SearchSection({ demo, featured: f }: { demo?: Demo; featured?: Featured
   )
 }
 
-function AnswersSection({ sb }: { sb?: Scoreboard }) {
+function AnswersSection({ sb }: { sb?: Scoreboard | null }) {
   const rules: { icon: ReactNode; text: string }[] = [
     {
       icon: <ListOrdered aria-hidden="true" />,
@@ -455,8 +456,10 @@ function MeasureSection({ demo }: { demo?: Demo }) {
           : 'Questions with the notes that should answer them, in 3 variants: vectors only, graph only and hybrid.'
       }
     >
-      {!sb ? (
+      {!demo ? (
         <Skeleton className="h-40 w-full" />
+      ) : !sb ? (
+        <NoResults missing level={3} />
       ) : (
         <>
           {kl && <p className="max-w-[760px] text-lg font-medium">{kl.text}</p>}
