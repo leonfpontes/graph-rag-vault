@@ -2,12 +2,15 @@
 // (--no-key, like the public site): the client package loads the index file, the scoreboard, the
 // recorded answers and the questions, and the first search answers in under 2 s from the moment the
 // page starts loading. The screens (F1) call the same loadDemo.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
 import type * as Client from '../packages/client/src/index.js'
+
+// Before the first evaluation there is no latest.json, and the demo's scoreboard is null.
+const SCORED = existsSync('evals/results/latest.json')
 
 const PACKAGES: Record<string, string> = { client: 'client', search: 'search', answer: 'answer' }
 
@@ -49,7 +52,7 @@ test('opens the demo and answers the first search in under 2 s, with no key', as
       questions: demo.questions.length,
       ran: search.ran,
       top: search.hits.map((h) => h.noteId),
-      verdict: demo.scoreboard.verdict.metric,
+      verdict: demo.scoreboard?.verdict.metric ?? null,
     }
   })
   test.info().annotations.push({
@@ -57,7 +60,12 @@ test('opens the demo and answers the first search in under 2 s, with no key', as
     description: `first search ${Math.round(result.firstSearchMs)} ms after page start (search itself ${result.searchMs.toFixed(1)} ms)`,
   })
   expect(result.firstSearchMs).toBeLessThan(2000)
-  expect(result).toMatchObject({ mode: 'demo', questions: 50, ran: 'hybrid', verdict: 'recall@5' })
+  expect(result).toMatchObject({
+    mode: 'demo',
+    questions: 50,
+    ran: 'hybrid',
+    verdict: SCORED ? 'recall@5' : null,
+  })
   expect(result.top).toHaveLength(5)
   expect(errors).toEqual([])
 })

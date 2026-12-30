@@ -8,12 +8,13 @@ import { loadDemo, type Scoreboard } from '@graph-rag/client'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { REPO_ROOT } from '../../build-plugins.ts'
+import { NO_SCOREBOARD, REPO_ROOT } from '../../build-plugins.ts'
 import { ShareArt } from '../share/ShareArt'
 import { HEADLINE } from '../test/approved'
-import { demoOptions, evalFile } from '../test/demo'
+import { demoOptions, evalFile, SCORED as scored } from '../test/demo'
 import { renderAt } from '../test/render'
 import { headline } from './headline'
+import { EVAL_COMMAND, NO_EVALUATION } from './no-scoreboard'
 import { exampleCase, featured, layoutPath, pathOrder, shareValues, shortTitle, type Featured } from './share'
 
 afterEach(cleanup)
@@ -22,6 +23,8 @@ const read = (file: string) => readFileSync(path.join(REPO_ROOT, file))
 /** Width and height of a PNG: big-endian integers at bytes 16 and 20. */
 const pngSize = (bytes: Buffer) => ({ width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) })
 
+// Before the first evaluation (no latest.json) there is no scoreboard, and pnpm share-images refuses
+// to draw: the checks against the drawn values wait for the first scoreboard.
 const sb = JSON.parse(evalFile('latest.json')) as Scoreboard
 const demo = await loadDemo(demoOptions())
 const f = (await featured(demo))!
@@ -30,10 +33,13 @@ const f = (await featured(demo))!
 const WIN_WORDS = /\b(beats?|wins?|winner|better|best|outperforms?|ahead|leads?|improves?)\b/i
 
 describe('the share images', () => {
-  it('show the numbers of the scoreboard and the recorded answer (pnpm share-images when this fails)', () => {
-    const values = JSON.parse(read('docs/share.values.json').toString('utf8')) as unknown
-    expect(values).toEqual(JSON.parse(JSON.stringify(shareValues(sb, f))))
-  })
+  it.runIf(scored)(
+    'show the numbers of the scoreboard and the recorded answer (pnpm share-images when this fails)',
+    () => {
+      const values = JSON.parse(read('docs/share.values.json').toString('utf8')) as unknown
+      expect(values).toEqual(JSON.parse(JSON.stringify(shareValues(sb, f))))
+    },
+  )
 
   it('have the sizes GitHub, Open Graph and the README expect (the cover at 2×)', () => {
     expect(pngSize(read('docs/social-preview.png'))).toEqual({ width: 1280, height: 640 })
@@ -42,17 +48,20 @@ describe('the share images', () => {
     expect(pngSize(read('docs/cover-dark.png'))).toEqual({ width: 1660, height: 830 })
   })
 
-  it('end with the scoreboard sentence of latest.json, from the same function as the page', () => {
-    const h = headline(sb)!
-    expect(h).toMatchObject({ short: HEADLINE.short, subShort: HEADLINE.subShort })
-    render(<ShareArt featured={f} sentence={h} width={1280} height={640} example={false} />)
-    const art = screen.getByRole('img')
-    expect(art.querySelector('[data-sentence]')!.textContent).toBe(`${h.short}${h.subShort}`)
-    expect(art.getAttribute('aria-label')).toContain(h.short)
-    expect(art.textContent).not.toMatch(/Example numbers/)
-  })
+  it.runIf(scored)(
+    'end with the scoreboard sentence of latest.json, from the same function as the page',
+    () => {
+      const h = headline(sb)!
+      expect(h).toMatchObject({ short: HEADLINE.short, subShort: HEADLINE.subShort })
+      render(<ShareArt featured={f} sentence={h} width={1280} height={640} example={false} />)
+      const art = screen.getByRole('img')
+      expect(art.querySelector('[data-sentence]')!.textContent).toBe(`${h.short}${h.subShort}`)
+      expect(art.getAttribute('aria-label')).toContain(h.short)
+      expect(art.textContent).not.toMatch(/Example numbers/)
+    },
+  )
 
-  it('suggest a win only when hybrid search wins, whatever the result', () => {
+  it.runIf(scored)('suggest a win only when hybrid search wins, whatever the result', () => {
     for (const outcome of ['win', 'tie', 'loss'] as const) {
       const h = headline(exampleCase(sb, outcome))!
       expect(h.outcome).toBe(outcome)
@@ -67,13 +76,41 @@ describe('the share images', () => {
     }
   })
 
-  it('are drawn by /share?record, which exposes the values it drew; /share alone is the 404', async () => {
-    renderAt('/share?record')
-    await waitFor(() => expect(document.querySelectorAll('[data-art]')).toHaveLength(4), { timeout: 10_000 })
-    await waitFor(() => expect(window.__shareValues?.question.id).toBe(f.question.id))
-    cleanup()
-    renderAt('/share')
-    expect(screen.getByRole('heading', { level: 1, name: 'No page at this address' })).toBeTruthy()
+  it.runIf(scored)(
+    'are drawn by /share?record, which exposes the values it drew; /share alone is the 404',
+    async () => {
+      renderAt('/share?record')
+      await waitFor(() => expect(document.querySelectorAll('[data-art]')).toHaveLength(4), {
+        timeout: 10_000,
+      })
+      await waitFor(() => expect(window.__shareValues?.question.id).toBe(f.question.id))
+      cleanup()
+      renderAt('/share')
+      expect(screen.getByRole('heading', { level: 1, name: 'No page at this address' })).toBeTruthy()
+    },
+  )
+})
+
+describe('the share stage before the first evaluation', () => {
+  it('says so, with the command, and never exposes values to draw', async () => {
+    window.__shareValues = undefined
+    renderAt('/share?record', { files: { 'latest.json': NO_SCOREBOARD } })
+    expect(
+      await screen.findByText(new RegExp(`^${NO_EVALUATION}: the share images show the scoreboard sentence`)),
+    ).toBeTruthy()
+    expect(screen.getByText(EVAL_COMMAND).tagName).toBe('CODE')
+    expect(window.__shareValues).toBeUndefined()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it.each(['win', 'tie', 'loss'])('says so for the example case %s too, with no example drawn', async (c) => {
+    window.__shareValues = undefined
+    renderAt(`/share?record&case=${c}`, { files: { 'latest.json': NO_SCOREBOARD } })
+    expect(
+      await screen.findByText(new RegExp(`^${NO_EVALUATION}: the share images show the scoreboard sentence`)),
+    ).toBeTruthy()
+    expect(window.__shareValues).toBeUndefined()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 })
 

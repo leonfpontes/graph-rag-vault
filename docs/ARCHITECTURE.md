@@ -130,7 +130,7 @@ nearest, model, fallbackUsed, calls, usage, costMicros, promptVersion }`; each s
   | Member                                                          | Gives                                                                                                                                                                                                          |
   | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `mode`                                                          | `static` (public site, no API), `demo` (local server, no key) or `local` (local server with the person's key)                                                                                                  |
-  | `scoreboard`                                                    | `latest.json` as it is (`Scoreboard`): every number on screen comes from here, none is written by hand                                                                                                         |
+  | `scoreboard`                                                    | `latest.json` as it is (`Scoreboard`): every number on screen comes from here, none is written by hand; `null` before the first evaluation (the screens say "No evaluation run yet")                           |
   | `questions`, `findQuestion(idOrText)`                           | the 50 `RecordedQuestion`s (`id`, `kind`, `split`, `question`, `expectedSources`, `traps`); found by id (`q-011`) or by text, case and punctuation ignored                                                     |
   | `search({ question, variant = 'hybrid', queryVector?, k = 5 })` | `SearchOutcome { question, variant, ran, hits, recorded?, ms }`. A recorded question uses its recorded vector; a new one needs `queryVector` from the Ask worker, and without it `ran` is `graph`              |
   | `answer({ …search options, live?, signal? })`                   | `AnswerOutcome`: `recorded` (round 1 of that variant from `answers.json`, at once, no model), `live` (POST /api/answer, local mode only) or `needs-key` (the search, plus `commands`: `LOCAL_ANSWER_COMMANDS`) |
@@ -160,8 +160,9 @@ nearest, model, fallbackUsed, calls, usage, costMicros, promptVersion }`; each s
 - **Data files** (`apps/web/build-plugins.ts`): `/data/latest.json` and `/data/answers.json` are
   `evals/results/*.json` byte for byte, and `/data/questions.json` is `evals/questions.yaml` with
   the fields above. A Vite plugin reads them from the repository on each `pnpm dev` request and on
-  each build: no copy is committed, so none can fall behind the scoreboard. `index.bin` is in
-  `apps/web/public/data/`.
+  each build: no copy is committed, so none can fall behind the scoreboard. Before the first
+  evaluation there is no `latest.json`: `/data/latest.json` is then `null` (`NO_SCOREBOARD`), never a
+  404, which stays the error state. `index.bin` is in `apps/web/public/data/`.
 - **API** (`packages/api`, local only: `pnpm demo` and `pnpm serve`; the public site has none).
   Errors are JSON `{ "error": "…" }` and never echo the request. Every request must name a loopback
   `Host` (`127.0.0.1`, `localhost`, `[::1]`, any port), or it gets 403: a page that rebinds its

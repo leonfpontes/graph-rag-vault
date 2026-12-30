@@ -1,17 +1,30 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadQuestions } from '@graph-rag/evals'
 import { describe, expect, it, vi } from 'vitest'
 
-import { evalData, evalDataFiles, questionsJson, REPO_ROOT, siteOrigin, siteUrl } from '../build-plugins.ts'
+import {
+  evalData,
+  evalDataFiles,
+  NO_SCOREBOARD,
+  questionsJson,
+  REPO_ROOT,
+  siteOrigin,
+  siteUrl,
+} from '../build-plugins.ts'
 
 const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')
+// latest.json as the build serves it: the file, or NO_SCOREBOARD before the first evaluation
+// (q1-bugs.test.ts checks that case on a copy with no latest.json).
+const scoreboardText = existsSync(path.join(REPO_ROOT, 'evals/results/latest.json'))
+  ? read('evals/results/latest.json')
+  : NO_SCOREBOARD
 
 describe('evaluation data for the app', () => {
   it('serves the scoreboard and the recorded answers byte for byte, never a copy', () => {
     const files = evalDataFiles()
-    expect(files['latest.json']).toBe(read('evals/results/latest.json'))
+    expect(files['latest.json']).toBe(scoreboardText)
     expect(files['answers.json']).toBe(read('evals/results/answers.json'))
   })
 
@@ -50,7 +63,7 @@ describe('evaluation data for the app', () => {
     const next = vi.fn()
     middleware({ url: '/data/latest.json?t=1' }, res, next)
     expect(res.setHeader).toHaveBeenCalledWith('content-type', 'application/json; charset=utf-8')
-    expect(res.end).toHaveBeenCalledWith(read('evals/results/latest.json'))
+    expect(res.end).toHaveBeenCalledWith(scoreboardText)
     for (const url of ['/data/index.bin', '/data/other.json', '/ask', undefined])
       middleware({ url }, { setHeader: vi.fn(), end: vi.fn() }, next)
     expect(next).toHaveBeenCalledTimes(4)

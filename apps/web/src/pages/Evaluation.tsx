@@ -24,7 +24,7 @@ import {
   TabsTrigger,
   cn,
 } from '@leonfpontes/atlas-ui'
-import { ChartColumn, Check, ChevronDown, X } from 'lucide-react'
+import { Check, ChevronDown, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { useDemo } from '../lib/demo'
@@ -33,7 +33,7 @@ import { ANSWERABLE_KINDS, headline, kindLine, VARIANT_NAME } from '../lib/headl
 import { judgeLines, modelLabel } from '../lib/judge'
 import { Link } from '../lib/router'
 import { CodeBlock } from '../shell/CodeBlock'
-import { DemoError, DownloadStatus } from '../shell/states'
+import { DemoError, DownloadStatus, NoResults } from '../shell/states'
 import { usePageTitle } from '../shell/title'
 import { KIND_LABEL } from './Ask'
 
@@ -84,22 +84,9 @@ export function Evaluation() {
       </div>
       {state.status === 'loading' && <DownloadStatus download={state.download} what="the scoreboard" />}
       {state.status === 'error' && <DemoError error={state.error} onRetry={retry} />}
+      {demo && !sb && <NoResults missing />}
       {demo && sb && !scored && <NoResults />}
       {demo && sb && scored && <Results demo={demo} sb={sb} />}
-    </div>
-  )
-}
-
-function NoResults() {
-  return (
-    <div className="grid justify-items-start gap-3 rounded-xl border border-dashed px-6 py-10">
-      <ChartColumn aria-hidden="true" className="size-4 text-muted-foreground" />
-      <h2 className="text-lg font-semibold">No results yet</h2>
-      <p className="max-w-[520px] text-sm text-muted-foreground">
-        The scoreboard appears after the first run on the test questions. Retrieval metrics cost nothing;
-        answer metrics call Claude Haiku 5.5 and stop at the $5 budget.
-      </p>
-      <CodeBlock className="w-full max-w-[520px]" lines={['pnpm eval --rounds 3 --budget 5']} />
     </div>
   )
 }

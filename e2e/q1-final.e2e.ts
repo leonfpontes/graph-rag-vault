@@ -1,11 +1,13 @@
 // Q1 (QA), final round: the landing, the 404, the Ask answers (citations and "I don't know") and a free
 // question with no key, in light and dark, against the demo server with no key.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const latest = JSON.parse(readFileSync('evals/results/latest.json', 'utf8'))
+// Before the first evaluation there is no latest.json (screens.e2e.ts checks that state).
+const SCORED = existsSync('evals/results/latest.json')
+const latest = SCORED ? JSON.parse(readFileSync('evals/results/latest.json', 'utf8')) : null
 const pct = (x: number) => `${Math.round(100 * x)}%`
-const verdict = latest.verdict
+const verdict = latest?.verdict
 
 const watch = (page: Page) => {
   const errors: string[] = []
@@ -20,6 +22,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme })
 
     test('the landing H1 is the scoreboard sentence of latest.json', async ({ page }) => {
+      test.skip(!SCORED, 'no evaluation has run yet')
       const errors = watch(page)
       await page.goto('/')
       const h1 = page.getByRole('heading', { level: 1 })

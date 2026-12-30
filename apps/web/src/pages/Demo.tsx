@@ -2,7 +2,7 @@
 // only with ?record, else the 404). Every scene is a pure function of the clock
 // (window.__setTime(ms)), so two recordings give the same frames. /demo?record plays the video's 60 s;
 // &mode=gif the GIF's 20 s. Every word and number on it comes from the demo's files.
-import { QUICKSTART_COMMANDS, type Demo as DemoData } from '@graph-rag/client'
+import { QUICKSTART_COMMANDS, type Demo as DemoData, type Scoreboard } from '@graph-rag/client'
 import type { Citation } from '@graph-rag/answer/passages'
 import type { SearchHit } from '@graph-rag/search'
 import { cn } from '@leonfpontes/atlas-ui'
@@ -24,6 +24,7 @@ import {
   type Scene,
 } from '../lib/demo-script'
 import { ANSWERABLE_KINDS, headline } from '../lib/headline'
+import { EVAL_COMMAND, NO_EVALUATION } from '../lib/no-scoreboard'
 import { Mark } from '../lib/icons'
 import { TypeTag } from '../lib/notes'
 import { useRouter } from '../lib/router'
@@ -67,19 +68,27 @@ export function Demo() {
     () => (demo && f ? demo.search({ question: f.question.id, variant: 'hybrid' }).hits.slice(0, 5) : []),
     [demo, f],
   )
+  const sb = demo?.scoreboard
   useEffect(() => {
     window.__setTime = setT
-    if (!demo || !f) return
+    if (!demo || !f || !sb) return
     window.__demoCaptions = {
-      video: captions(VIDEO_SCENES, f, demo.scoreboard, hits.length),
-      gif: captions(GIF_SCENES, f, demo.scoreboard, hits.length),
+      video: captions(VIDEO_SCENES, f, sb, hits.length),
+      gif: captions(GIF_SCENES, f, sb, hits.length),
     }
     window.__demoReady = true
-  }, [demo, f, hits.length])
-  if (!demo || !f) return <p className="p-6 text-sm text-muted-foreground">Loading the demo…</p>
+  }, [demo, f, sb, hits.length])
+  // The video ends on the scoreboard: nothing to record before the first evaluation.
+  if (demo && !sb)
+    return (
+      <p className="p-6 text-sm text-muted-foreground">
+        {NO_EVALUATION}: the video shows the scoreboard. Run <code>{EVAL_COMMAND}</code> first.
+      </p>
+    )
+  if (!demo || !f || !sb) return <p className="p-6 text-sm text-muted-foreground">Loading the demo…</p>
   const scenes = gif ? GIF_SCENES : VIDEO_SCENES
   const scene = sceneAt(scenes, Math.min(t, (gif ? GIF_MS : VIDEO_MS) - 1))
-  const caption = captions(scenes, f, demo.scoreboard, hits.length).find((c) => t >= c.from && t < c.to)
+  const caption = captions(scenes, f, sb, hits.length).find((c) => t >= c.from && t < c.to)
   return (
     <div className="grid min-h-screen place-items-start bg-muted p-6">
       <div
@@ -97,7 +106,7 @@ export function Demo() {
           </span>
         </div>
         <div className="min-h-0 px-10 py-8">
-          <SceneView scene={scene} t={t} demo={demo} f={f} hits={hits} gif={gif} />
+          <SceneView scene={scene} t={t} demo={demo} sb={sb} f={f} hits={hits} gif={gif} />
         </div>
         <p className="flex h-[76px] items-center bg-[#11151c] px-10 text-[22px] leading-snug font-medium text-white">
           {caption?.text}
@@ -111,6 +120,7 @@ function SceneView({
   scene,
   t,
   demo,
+  sb,
   f,
   hits,
   gif,
@@ -118,6 +128,7 @@ function SceneView({
   scene: Scene
   t: number
   demo: DemoData
+  sb: Scoreboard
   f: Featured
   hits: SearchHit[]
   gif: boolean
@@ -146,7 +157,7 @@ function SceneView({
     case 'citation':
       return <CitationScene demo={demo} f={f} />
     case 'evaluation':
-      return <EvaluationScene demo={demo} />
+      return <EvaluationScene sb={sb} />
     case 'end':
       return <EndScene />
   }
@@ -306,8 +317,7 @@ function CitationScene({ demo, f }: { demo: DemoData; f: Featured }) {
   )
 }
 
-function EvaluationScene({ demo }: { demo: DemoData }) {
-  const sb = demo.scoreboard
+function EvaluationScene({ sb }: { sb: Scoreboard }) {
   const h = headline(sb)
   return (
     <div className="grid gap-6">

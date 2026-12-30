@@ -7,7 +7,7 @@ import { excerpt } from '../ask/Sources'
 import { layout } from '../graph/layout'
 import { bestYaw, frame, labelWriter, sceneState, type Box, type Colors } from '../graph/scene'
 import { HEADLINE } from '../test/approved'
-import { evalFile, INDEX_BYTES } from '../test/demo'
+import { evalFile, INDEX_BYTES, SCORED } from '../test/demo'
 import { answerPath, citationNumbers } from './answer-path'
 import { progressFetch } from './demo'
 import { duration, mb, pct, pp, shortDate, signed } from './format'
@@ -21,7 +21,8 @@ const withVerdict = (v: Partial<Scoreboard['verdict']>): Scoreboard => ({
   verdict: { ...sb.verdict, ...v },
 })
 
-describe('the scoreboard sentence', () => {
+// Built from the real scoreboard, so it waits for the first evaluation (no latest.json before it).
+describe.runIf(SCORED)('the scoreboard sentence', () => {
   it('reads the verdict of latest.json: a tie with graph only, and what the graph adds to vectors', () => {
     expect(headline(sb)).toMatchObject({ outcome: 'tie', ...HEADLINE })
   })

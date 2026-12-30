@@ -4,7 +4,7 @@
 // apps/web/src/lib/demo-script.test.ts compares them with the scoreboard and the recorded answer.
 // Usage: pnpm record-demo   (builds first; needs ffmpeg on the PATH and Chromium)
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -14,6 +14,13 @@ import { chromium } from '@playwright/test'
 import { format } from 'prettier'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
+// The video and GIF show the scoreboard: before the first evaluation there is nothing to draw.
+if (!existsSync(fileURLToPath(new URL('evals/results/latest.json', `file://${root}`)))) {
+  console.error(
+    'No evaluation run yet: run pnpm eval --rounds 3 --budget 5 first (it writes evals/results/latest.json).',
+  )
+  process.exit(1)
+}
 const media = path.join(root, 'docs/media')
 mkdirSync(media, { recursive: true })
 

@@ -1,9 +1,15 @@
 // The four screens in a real browser, at 1440 and 375 px (playwright.config.ts), against the built app
 // on the demo server with no key: no console errors, no sideways scroll, and the behavior jsdom
 // cannot check (the 3D scene, hover previews, the phone map).
-import { expect, test, type Page } from '@playwright/test'
+import { existsSync } from 'node:fs'
 
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+import { EVAL_COMMAND, LANDING_TITLE, NO_EVALUATION } from '../apps/web/src/lib/no-scoreboard.js'
 import { HEADLINE } from '../apps/web/src/test/approved.js'
+
+// Before the first evaluation there is no latest.json: the landing has its plain title.
+const SCORED = existsSync('evals/results/latest.json')
 
 const watch = (page: Page) => {
   const errors: string[] = []
@@ -15,7 +21,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 768
 
 for (const [route, title] of [
-  ['/', HEADLINE.short],
+  ['/', SCORED ? HEADLINE.short : LANDING_TITLE],
   ['/nope', 'No page at this address'],
   ['/explore', 'Explore'],
   ['/ask?q=q-022', 'Ask the vault'],
@@ -34,6 +40,54 @@ for (const [route, title] of [
     const own = route === '/nope' ? errors.filter((e) => !/status of 404/.test(e)) : errors
     expect(own).toEqual([])
   })
+
+// Before the first evaluation the build serves /data/latest.json as `null` (no 404: that is the error
+// state). Both pages say no evaluation has run, give the command, and show no number of the scoreboard.
+test('before the first evaluation, Evaluation and the landing say so, with no error and no sideways scroll', async ({
+  page,
+}) => {
+  await page.route('**/data/latest.json', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+  )
+  const errors = watch(page)
+  await page.goto('/evaluation')
+  const empty = page.getByRole('heading', { level: 2, name: NO_EVALUATION })
+  await expect(empty).toBeVisible({ timeout: 15_000 })
+  // The terminal block shows the command after a `$ ` prompt that screen readers skip.
+  const code = page.locator('pre', { hasText: EVAL_COMMAND })
+  await expect(code).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Scoreboard table' })).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  await fits(page, code)
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: LANDING_TITLE })).toBeVisible()
+  const measure = page.getByRole('region', { name: '4 · How we measure' })
+  await expect(measure.getByRole('heading', { level: 3, name: NO_EVALUATION })).toBeVisible({
+    timeout: 15_000,
+  })
+  const command = measure.locator('pre', { hasText: EVAL_COMMAND })
+  await expect(command).toBeVisible()
+  await expect(page.getByText(/Example numbers/)).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  await fits(page, command)
+  expect(errors).toEqual([])
+})
+
+// No sideways scroll, and the command fits its box (no word of it scrolled away): at the project's width,
+// and on the phone project also at the narrowest and the widest common phone.
+async function fits(page: Page, code: Locator) {
+  const { width: own, height } = page.viewportSize()!
+  for (const width of phone(page) ? [360, 375, 412] : [own]) {
+    await page.setViewportSize({ width, height })
+    expect(await sideways(page), `sideways scroll at ${width} px`).toBeLessThanOrEqual(0)
+    const cut = await code.evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(cut, `the command scrolls in its box at ${width} px`).toBeLessThanOrEqual(0)
+  }
+  await page.setViewportSize({ width: own, height })
+}
 
 test('Explore draws the 3D scene with Three.js on desktop, and a map of constellations on phones', async ({
   page,
