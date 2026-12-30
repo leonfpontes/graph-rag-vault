@@ -102,6 +102,16 @@ describe('the share stage before the first evaluation', () => {
     expect(window.__shareValues).toBeUndefined()
     expect(screen.queryByRole('img')).toBeNull()
   })
+
+  it.each(['win', 'tie', 'loss'])('says so for the example case %s too, with no example drawn', async (c) => {
+    window.__shareValues = undefined
+    renderAt(`/share?record&case=${c}`, { files: { 'latest.json': NO_SCOREBOARD } })
+    expect(
+      await screen.findByText(new RegExp(`^${NO_EVALUATION}: the share images show the scoreboard sentence`)),
+    ).toBeTruthy()
+    expect(window.__shareValues).toBeUndefined()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
 })
 
 describe('the featured question', () => {

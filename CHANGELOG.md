@@ -14,8 +14,9 @@ Notable changes, newest first. The format follows [Keep a Changelog](https://kee
 - Before the first evaluation (no `evals/results/latest.json`) the build and the tests pass: the build
   serves `/data/latest.json` as `null`, so a missing file is never the error state. Evaluation and the
   landing say "No evaluation run yet" with `pnpm eval --rounds 3 --budget 5`, the README block says
-  the same after `pnpm readme`, and `pnpm share-images` and `pnpm record-demo` stop with that message.
-  No number is shown until the scoreboard exists.
+  the same after `pnpm readme` (and `pnpm check` still passes on that README), and `pnpm share-images`
+  and `pnpm record-demo` stop with that message. No number is shown until the scoreboard exists, nor
+  while the demo is still loading.
 
 ### Added
 

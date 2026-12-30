@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { loadDemo } from '@graph-rag/client'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { NO_SCOREBOARD, REPO_ROOT } from '../../build-plugins.ts'
@@ -82,12 +82,17 @@ describe('the README GIF and video', () => {
 
   it('before the first evaluation, /demo?record says so and is never ready to record', async () => {
     window.__demoReady = undefined
-    renderAt('/demo?record', { files: { 'latest.json': NO_SCOREBOARD } })
-    expect(
-      await screen.findByText(new RegExp(`^${NO_EVALUATION}: the video shows the scoreboard`)),
-    ).toBeTruthy()
+    window.__demoCaptions = undefined
+    const { calls } = renderAt('/demo?record', { files: { 'latest.json': NO_SCOREBOARD } })
+    const empty = new RegExp(`^${NO_EVALUATION}: the video shows the scoreboard`)
+    expect(await screen.findByText(empty)).toBeTruthy()
+    // Not only before the featured question loads (it waits for the recorded answers): after it, too.
+    await waitFor(() => expect(calls).toContain('/data/answers.json'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(screen.getByText(empty)).toBeTruthy()
     expect(screen.getByText(EVAL_COMMAND).tagName).toBe('CODE')
     expect(window.__demoReady).toBeUndefined()
+    expect(window.__demoCaptions).toBeUndefined()
     expect(document.querySelector('#stage')).toBeNull()
   })
 })

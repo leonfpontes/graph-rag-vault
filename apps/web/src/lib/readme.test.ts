@@ -27,6 +27,16 @@ const tuned = questions.filter((q) => q.split !== 'test').length
 // The block is written as Prettier formats it (pnpm format:check keeps the README so).
 const expected = (readme: string) => withScoreboard(readme, scoreboardBlock(sb, tuned))
 
+// The rest of the README holds with or without a scoreboard: as it is, and as `pnpm readme` writes it
+// before the first evaluation (then `pnpm check` still passes).
+const READMES = [
+  ['the README', () => readFileSync(file, 'utf8')],
+  [
+    'the README before the first evaluation',
+    () => withScoreboard(readFileSync(file, 'utf8'), scoreboardBlock(null, tuned)),
+  ],
+] as const
+
 describe('README', () => {
   // With no latest.json, `pnpm readme` writes the block that says so; a README that still shows an
   // earlier scoreboard is left as it is until then.
@@ -98,34 +108,42 @@ describe('README', () => {
     expect(searchLine(loss)).not.toMatch(/\b(wins?|beats?|better)\b/)
   })
 
-  it('has the problem, the diagram, the quickstart of the landing page and the judge check', () => {
-    const readme = readFileSync(file, 'utf8')
+  it.each(READMES)('%s, has the problem, the diagram and the quickstart of the landing page', (_, read) => {
+    const readme = read()
     expect(readme).toMatch(/^## The problem$/m)
     expect(readme).toMatch(/```mermaid\nflowchart/)
     const quick = /## Quickstart[\s\S]*?```bash\n([\s\S]*?)```/.exec(readme)![1]!.trim().split('\n')
     expect(quick).toEqual([...QUICKSTART_COMMANDS])
+  })
+
+  // The judge check is part of the scoreboard block: only latest.json brings it.
+  it.runIf(has)('has the judge check of latest.json', () => {
+    const readme = readFileSync(file, 'utf8')
     expect(readme).toContain('Checked by a person (Leonardo Pontes)')
     expect(readme).toContain('Agreement between two automatic judges')
   })
 
-  it('shows the cover in the reader’s theme, the GIF and the video, and they exist', () => {
-    const readme = readFileSync(file, 'utf8')
-    expect(readme).toContain('<source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.png">')
-    expect(readme).toContain('src="docs/cover-light.png"')
-    for (const f of [
-      'docs/cover-light.png',
-      'docs/cover-dark.png',
-      'docs/media/graph-rag-demo.gif',
-      'docs/media/graph-rag-demo.mp4',
-      'docs/media/graph-rag-demo.en.vtt',
-    ]) {
-      expect(readme, f).toContain(f)
-      expect(existsSync(at(f)), f).toBe(true)
-    }
-  })
+  it.each(READMES)(
+    '%s, shows the cover in the reader’s theme, the GIF and the video, and they exist',
+    (_, read) => {
+      const readme = read()
+      expect(readme).toContain('<source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.png">')
+      expect(readme).toContain('src="docs/cover-light.png"')
+      for (const f of [
+        'docs/cover-light.png',
+        'docs/cover-dark.png',
+        'docs/media/graph-rag-demo.gif',
+        'docs/media/graph-rag-demo.mp4',
+        'docs/media/graph-rag-demo.en.vtt',
+      ]) {
+        expect(readme, f).toContain(f)
+        expect(existsSync(at(f)), f).toBe(true)
+      }
+    },
+  )
 
-  it('ends with the footer of Atlas and Crew', () => {
-    const readme = readFileSync(file, 'utf8').trimEnd()
+  it.each(READMES)('%s, ends with the footer of Atlas and Crew', (_, read) => {
+    const readme = read().trimEnd()
     expect(readme).toMatch(
       /## License\n\n\[MIT\]\(LICENSE\)\. Built by \[Leonardo Pontes\]\(https:\/\/www\.linkedin\.com\/in\/leonardo-fonseca-pontes-465740103\/\)\.\nTarnwick Cycles and everyone in its vault are fictional\.$/,
     )

@@ -154,4 +154,11 @@ describe('Evaluation before the first evaluation (no evals/results/latest.json)'
     expect(document.body.textContent).not.toMatch(/\d\s*%|recall@5 \d/i)
     expect(await axe(container)).toEqual([])
   })
+
+  it('while the demo loads, says it is loading, not that no evaluation has run', async () => {
+    renderAt('/evaluation', { files: { 'latest.json': NO_SCOREBOARD }, hangIndex: true })
+    expect(await screen.findByRole('heading', { name: 'Loading the scoreboard' })).toBeTruthy()
+    expect(screen.queryByText(NO_EVALUATION)).toBeNull()
+    expect(screen.queryByText(EVAL_COMMAND)).toBeNull()
+  })
 })
